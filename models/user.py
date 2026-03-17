@@ -18,7 +18,6 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     author = relationship("Author", back_populates="user", uselist=False)
-    comments = relationship("Comment", back_populates="user")
 
     def __repr__(self):
         return f"<User id={self.id} username={self.username!r}>"

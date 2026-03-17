@@ -1,21 +1,6 @@
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, EmailStr, field_validator
-import re
-
-
-# ── Tag ──────────────────────────────────────────────────────────
-
-class TagBase(BaseModel):
-    name: str
-
-class TagCreate(TagBase):
-    pass
-
-class TagOut(TagBase):
-    id: int
-    slug: str
-    model_config = {"from_attributes": True}
 
 
 # ── User ─────────────────────────────────────────────────────────
@@ -69,7 +54,6 @@ class ArticleCreate(BaseModel):
     body: str
     excerpt: str = ""
     status: str = "draft"
-    tag_ids: list[int] = []
 
     @field_validator("status")
     @classmethod
@@ -84,7 +68,6 @@ class ArticleUpdate(BaseModel):
     body: Optional[str] = None
     excerpt: Optional[str] = None
     status: Optional[str] = None
-    tag_ids: Optional[list[int]] = None
 
 class ArticleOut(BaseModel):
     id: int
@@ -95,7 +78,6 @@ class ArticleOut(BaseModel):
     status: str
     views_count: int
     author_id: Optional[int]
-    tags: list[TagOut]
     created_at: datetime
     updated_at: datetime
     published_at: Optional[datetime]
@@ -109,24 +91,8 @@ class ArticleListOut(BaseModel):
     status: str
     views_count: int
     author_id: Optional[int]
-    tags: list[TagOut]
     created_at: datetime
     published_at: Optional[datetime]
-    model_config = {"from_attributes": True}
-
-
-# ── Comment ──────────────────────────────────────────────────────
-
-class CommentCreate(BaseModel):
-    body: str
-
-class CommentOut(BaseModel):
-    id: int
-    body: str
-    is_approved: bool
-    article_id: int
-    user_id: int
-    created_at: datetime
     model_config = {"from_attributes": True}
 
 

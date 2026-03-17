@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from database import engine, Base
-from routers import auth, users, authors, articles, tags
+from routers import auth, users, authors, articles
 
 # Create all tables on startup
 Base.metadata.create_all(bind=engine)
@@ -11,7 +11,6 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(authors.router)
 app.include_router(articles.router)
-app.include_router(tags.router)
 
 
 @app.get("/", tags=["Health"])

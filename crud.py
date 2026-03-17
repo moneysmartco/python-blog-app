@@ -18,13 +18,11 @@ def _slugify(text: str) -> str:
 
 def _unique_slug(db: Session, base: str) -> str:
     slug = _slugify(base)
-    existing = db.query(models.Article).filter(models.Article.slug == slug).first()
-    if not existing:
-        return slug
     counter = 1
-    while db.query(models.Article).filter(models.Article.slug == f"{slug}-{counter}").first():
+    while db.query(models.Article).filter(models.Article.slug == (slug if counter == 1 else f"{slug}-{counter - 1}")).first():
+        slug = f"{_slugify(base)}-{counter}"
         counter += 1
-    return f"{slug}-{counter}"
+    return slug
 
 
 # ── User ─────────────────────────────────────────────────────────
@@ -92,28 +90,11 @@ def update_author(db: Session, author: models.Author, data: schemas.AuthorUpdate
     return author
 
 
-# ── Tag ──────────────────────────────────────────────────────────
-
-def get_tags(db: Session) -> list[models.Tag]:
-    return db.query(models.Tag).all()
-
-def get_tag(db: Session, tag_id: int) -> Optional[models.Tag]:
-    return db.get(models.Tag, tag_id)
-
-def create_tag(db: Session, data: schemas.TagCreate) -> models.Tag:
-    tag = models.Tag(name=data.name, slug=_slugify(data.name))
-    db.add(tag)
-    db.commit()
-    db.refresh(tag)
-    return tag
-
-
 # ── Article ──────────────────────────────────────────────────────
 
 def get_articles(
     db: Session,
     status: Optional[str] = "published",
-    tag_slug: Optional[str] = None,
     search: Optional[str] = None,
     skip: int = 0,
     limit: int = 20,
@@ -121,8 +102,6 @@ def get_articles(
     q = db.query(models.Article)
     if status:
         q = q.filter(models.Article.status == status)
-    if tag_slug:
-        q = q.join(models.Article.tags).filter(models.Tag.slug == tag_slug)
     if search:
         q = q.filter(
             or_(
@@ -139,26 +118,20 @@ def get_article(db: Session, article_id: int) -> Optional[models.Article]:
     return db.get(models.Article, article_id)
 
 def create_article(db: Session, author: models.Author, data: schemas.ArticleCreate) -> models.Article:
-    tag_ids = data.tag_ids
-    article_data = data.model_dump(exclude={"tag_ids"})
+    article_data = data.model_dump()
     slug = _unique_slug(db, data.title)
     if not article_data["excerpt"] and article_data["body"]:
         article_data["excerpt"] = article_data["body"][:497] + "..." if len(article_data["body"]) > 500 else article_data["body"]
     published_at = datetime.utcnow() if data.status == "published" else None
     article = models.Article(**article_data, slug=slug, author_id=author.id, published_at=published_at)
-    if tag_ids:
-        article.tags = db.query(models.Tag).filter(models.Tag.id.in_(tag_ids)).all()
     db.add(article)
     db.commit()
     db.refresh(article)
     return article
 
 def update_article(db: Session, article: models.Article, data: schemas.ArticleUpdate) -> models.Article:
-    updates = data.model_dump(exclude_none=True, exclude={"tag_ids"})
-    for field, value in updates.items():
+    for field, value in data.model_dump(exclude_none=True).items():
         setattr(article, field, value)
-    if data.tag_ids is not None:
-        article.tags = db.query(models.Tag).filter(models.Tag.id.in_(data.tag_ids)).all()
     if article.status == "published" and article.published_at is None:
         article.published_at = datetime.utcnow()
     article.updated_at = datetime.utcnow()
@@ -172,26 +145,4 @@ def increment_views(db: Session, article: models.Article) -> None:
 
 def delete_article(db: Session, article: models.Article) -> None:
     db.delete(article)
-    db.commit()
-
-
-# ── Comment ──────────────────────────────────────────────────────
-
-def get_comments(db: Session, article_id: int) -> list[models.Comment]:
-    return (
-        db.query(models.Comment)
-        .filter(models.Comment.article_id == article_id, models.Comment.is_approved == True)
-        .order_by(models.Comment.created_at)
-        .all()
-    )
-
-def create_comment(db: Session, article: models.Article, user: models.User, data: schemas.CommentCreate) -> models.Comment:
-    comment = models.Comment(body=data.body, article_id=article.id, user_id=user.id)
-    db.add(comment)
-    db.commit()
-    db.refresh(comment)
-    return comment
-
-def delete_comment(db: Session, comment: models.Comment) -> None:
-    db.delete(comment)
     db.commit()

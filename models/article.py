@@ -2,7 +2,6 @@ from datetime import datetime
 from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from database import Base
-from models.associations import article_tags
 
 
 class Article(Base):
@@ -21,8 +20,6 @@ class Article(Base):
     published_at = Column(DateTime, nullable=True)
 
     author = relationship("Author", back_populates="articles")
-    tags = relationship("Tag", secondary=article_tags, back_populates="articles")
-    comments = relationship("Comment", back_populates="article", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Article id={self.id} slug={self.slug!r} status={self.status!r}>"
